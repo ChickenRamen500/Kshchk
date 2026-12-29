@@ -1,0 +1,37 @@
+# Настройки Кшчк. Не отправляй этот файл другим — в нём токен!
+# Скопируй в config.txt и заполни значения после = без кавычек.
+
+# — Твич —
+TWITCH_CHANNEL=
+TWITCH_OAUTH=
+BOT_NICK=
+
+# — уши (прослушка стрима; пусто = не слушать) —
+STREAM_URL=
+
+# — характер (метки как при дообучении; имена для отклика в чате) —
+HUMAN_TAG=Чат
+BOT_TAG=Кшчк
+BOT_NAMES=кшчк,кошка
+
+# — поведение —
+REPLY_COOLDOWN=30
+REPLY_CHANCE=0.07
+SPEECH_EVERY=45
+
+# — генерация —
+TEMPERATURE=0.72
+
+# Остальное оставь как есть, если не понимаешь зачем оно:
+MODEL=model/kshchk.gguf
+LLAMA_PORT=8080
+LLAMA_THREADS=2
+ASR_MODEL=model/en-ru-uk.tzf.gz
+ASR_VAD=model/silero_vad.onnx.gz
+ASR_LANG=ru
+ASR_THREADS=2
+MAX_TOKENS=40
+TOP_K=40
+TOP_P=0.9
+REPEAT_PENALTY=1.2
+ATTEMPTS=4
