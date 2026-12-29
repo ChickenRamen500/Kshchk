@@ -1,0 +1,18 @@
+# Кшчк в Docker — не нужен в репозитории
+config.txt
+
+# тяжёлые файлы модели (см. model/README.md — их кладут руками)
+model/*.gguf
+model/*.tzf
+model/*.tzf.gz
+model/*.onnx
+model/*.onnx.gz
+model/*.bin
+model/*.safetensors
+
+# сборочные артефакты
+listener/target/
+__pycache__/
+*.pyc
+.venv/
+*.log

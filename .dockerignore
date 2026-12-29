@@ -1,0 +1,10 @@
+# Не тянуть тяжёлое в Docker-контекст
+.git/
+config.txt
+model/
+listener/target/
+llama.cpp/
+__pycache__/
+*.pyc
+.venv/
+*.log
