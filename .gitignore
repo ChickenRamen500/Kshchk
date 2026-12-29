@@ -10,6 +10,13 @@ model/*.onnx.gz
 model/*.bin
 model/*.safetensors
 
+# данные кошки: @юзеры Телеграма (дописывает бот) — не для Гита
+data/
+
+# датасеты и результаты дообучения (кладутся руками, тяжёлые)
+dataset/
+model/kshchk-*/
+
 # сборочные артефакты
 listener/target/
 __pycache__/

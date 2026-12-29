@@ -14,6 +14,7 @@ services:
       - ../model:/app/model:ro
       - ../replies.json:/app/replies.json:ro
       - ../banwords.txt:/app/banwords.txt:ro
+      - ../data:/app/data        # @юзеры Телеграма: кошка дописывает сюда
     # переменные окружения KSHCHK_ИМЯ_КЛЮЧА переопределяют config.txt
     # environment:
     #   - KSHCHK_REPLY_COOLDOWN=45
