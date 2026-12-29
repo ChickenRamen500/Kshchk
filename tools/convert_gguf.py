@@ -6,7 +6,8 @@
 
 Патчит известную проблему: pre-tokenizer ruGPT3 отсутствует в таблице
 convert_hf_to_gguf.py. Для русского/английского текста он совпадает с gpt-2
-(разница только в явной кириллице вместо \p{L}), поэтому подставляем "gpt-2".
+(разница только в явной кириллице вместо общего класса букв),
+поэтому подставляем "gpt-2".
 """
 import argparse
 import hashlib
@@ -14,13 +15,10 @@ import importlib
 import sys
 from pathlib import Path
 
-CHECKTXT = (
-    '\n \n\n \n\n\n \t \t\t \t\n  \n   \n    \n     \n🚀 (normal) 😶\u200d🌫️ (multiple emojis '
-    'concatenated) ✅ 🦙🦙 3 33 333 3333 33333 333333 3333333 33333333 3.3 3..3 3...3 '
-    'កាន់តែពិសេសអាច😁 ?我想在apple工作1314151天～ ------======= нещо на Български '
-    "''''''```````""""......!!!!!!?????? I've been 'told he's there, 'RE you sure? "
-    "'M not sure I'll make it, 'D you like some tea? We'Ve a'lL"
-)
+CHECKTXT = ('\n \n\n \n\n\n \t \t\t \t\n  \n   \n    \n     \n🚀 (normal) 😶\u200d🌫️ (multiple emojis '
+            'concatenated) ✅ 🦙🦙 3 33 333 3333 33333 333333 3333333 33333333 3.3 3..3 3...3 កាន់តែពិសេសអាច😁 '
+            '?我想在apple工作1314151天～ ------======= нещо на Български \'\'\'\'\'\'```````""""......!!!!!!?????? '
+            "I've been 'told he's there, 'RE you sure? 'M not sure I'll make it, 'D you like some tea? We'Ve a'lL")
 
 # Контрольная сумма pre-tokenizer'а ruGPT3 (ai-forever/rugpt3*). Одинаковая у
 # small/medium/large — общий словарь.
