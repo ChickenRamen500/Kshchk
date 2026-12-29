@@ -1,0 +1,19 @@
+# Кшчк в контейнере. Память: 3 ГБ хватает с запасом
+# (llama-server ~500 МБ + TinyASR ~120 МБ + бот ~80 МБ + стрим ~80 МБ).
+services:
+  kshchk:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: kshchk:latest
+    container_name: kshchk
+    restart: unless-stopped
+    mem_limit: 3g
+    volumes:
+      - ../config.txt:/app/config.txt:ro
+      - ../model:/app/model:ro
+      - ../replies.json:/app/replies.json:ro
+      - ../banwords.txt:/app/banwords.txt:ro
+    # переменные окружения KSHCHK_ИМЯ_КЛЮЧА переопределяют config.txt
+    # environment:
+    #   - KSHCHK_REPLY_COOLDOWN=45
