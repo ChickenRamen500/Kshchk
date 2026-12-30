@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Дообучение Кшчк поверх уже обученной модели (продолжение, не с нуля). ПК, GPU.
+"""Обучение Кшчк: один этап на ПОЛНОМ датасете (train_full.txt). ПК, GPU.
 
-  python tools/train.py --base model/kshchk-medium-cat --data dataset/train_new.txt \
-      --out model/kshchk-v2 --epochs 4 --lr 2e-5
+Новая структура:
+  model/         — оригинальная руГПТ3 (ai-forever/rugpt3medium_based_on_gpt2)
+  kshchk-medium/ — старая дообучённая (история, не трогаем)
+  kshchk-full/   — создаст этот скрипт
 
-Настройки — те же, что работали в первый раз (adafactor + gradient
-checkpointing влезают в 6 ГБ VRAM у RTX 2060).
-Ориентиры: loss к концу ~1.5–2.2 — норм; ниже 1.0 — зазубрила
-датасет, в следующий раз ставь меньше эпох.
+  python tools/train.py                      # с нуля: model/ + dataset/train_full.txt → kshchk-full
+  python tools/train.py --base kshchk-medium # продолжение со старой дообучённой
+  python tools/train.py --epochs 3 --lr 3e-5
+
+Настройки — как в ускоренном варианте из чата с Gemini (adafactor +
+gradient checkpointing влезают в 6 ГБ VRAM у RTX 2060, ~2-3 it/s).
+Ориентиры: loss к концу ~1.5–2.2 — норм; ниже 1.0 — зазубрила, меньше эпох.
 """
 import argparse
 
@@ -19,12 +24,14 @@ from transformers import (AutoModelForCausalLM, AutoTokenizer,
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Дообучение Кшчк поверх готовой модели")
-    ap.add_argument("--base", required=True, help="уже обученная модель (папка с config.json)")
-    ap.add_argument("--data", required=True, help="train.txt: строки «Чат: ...\\nКшчк: ...</s>»")
-    ap.add_argument("--out", required=True, help="куда сохранить итог")
-    ap.add_argument("--epochs", type=float, default=4, help="новых данных немного — хватит 3–5")
-    ap.add_argument("--lr", type=float, default=2e-5, help="низкий: продолжаем, а не учим заново")
+    ap = argparse.ArgumentParser(description="Обучение Кшчк на полном датасете")
+    ap.add_argument("--base", default="model",
+                    help="база: model/ (оригинальная руГПТ3) или kshchk-medium (старая дообучённая)")
+    ap.add_argument("--data", default="dataset/train_full.txt",
+                    help="датасет: строки «Чат: ...\\nКшчк: ...</s>» (tools/build_full.py)")
+    ap.add_argument("--out", default="kshchk-full", help="куда сохранить итог")
+    ap.add_argument("--epochs", type=float, default=4, help="для train_full (~6 тыс. пар) — 4")
+    ap.add_argument("--lr", type=float, default=5e-5, help="для adafactor — 5e-5")
     ap.add_argument("--bs", type=int, default=4, help="батч; для medium на 6 ГБ VRAM — 4 с adafactor")
     ap.add_argument("--accum", type=int, default=2)
     ap.add_argument("--max-len", type=int, default=128)
@@ -65,7 +72,7 @@ def main():
     trainer.train()
     trainer.save_model(args.out)
     tokenizer.save_pretrained(args.out)
-    print(f"Готово: {args.out}. Дальше: .\\tools\\convert_gguf.ps1 -Model {args.out} "
+    print(f"Готово: {args.out}. Дальше: .\\tools\\convert_gguf.ps1 -Model .\\{args.out} "
           f"→ model/kshchk.gguf → перезапустить кошку.")
 
 

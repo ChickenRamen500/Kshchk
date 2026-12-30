@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Поболтать с моделью на ПК в терминале (тот же venv, что для обучения).
 
-  python tools/test_chat.py model/kshchk-medium-cat
+  python tools/test_chat.py                    # новая модель из kshchk-full
+  python tools/test_chat.py kshchk-medium      # сравнить со старой
 """
 import sys
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-path = sys.argv[1] if len(sys.argv) > 1 else "./model/kshchk-medium-cat"
+path = sys.argv[1] if len(sys.argv) > 1 else "./kshchk-full"
 device = "cuda" if torch.cuda.is_available() else "cpu"
 tok = AutoTokenizer.from_pretrained(path)
 model = AutoModelForCausalLM.from_pretrained(path).to(device)
