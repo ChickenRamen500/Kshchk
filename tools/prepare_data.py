@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Сборка датасета для дообучения Кшчк: экспорты Телеграма + чаты VOD Твича + бугурты.
-
-На ПК, из папки проекта (или из E:\\kashka-bot — скопируй туда tools/):
-
-  python tools/prepare_data.py ^
-      --tg dataset/chat1.json ^
-      --vod "dataset/vod*.json" ^
-      --bugurt dataset/chat2.json ^
-      --mix dataset/train.txt --mix-frac 0.35 ^
-      --out dataset/train_new.txt
-
-Одна строка на выходе = одна пара «Чат: вопрос\\nКшчк: ответ</s>».
-Бугуртов — не больше 25% от пар. --mix подмешивает старый train.txt,
-чтобы кошка не забыла первый чат (забывание — главная беда дообучений).
-"""
+"""Сборка полного датасета Кшчк: ТГ + VOD чаты + субтитры VOD + готовые пары (train.txt / cat_lore.txt)."""
 import argparse
 import glob
 import json
@@ -21,11 +7,10 @@ import random
 import re
 from pathlib import Path
 
-BOTS = {"nightbot", "streamelements", "moobot", "fossabot", "wizebot"}
+BOTS = {"nightbot", "streamelements", "moobot", "fossabot", "wizebot", "kreo_bot"}
 
 
 def clean_text(text):
-    """Экспорт ТГ: текст бывает списком кусочков с типами — склеиваем."""
     if isinstance(text, list):
         parts = []
         for item in text:
@@ -36,13 +21,13 @@ def clean_text(text):
         text = "".join(parts)
     if not isinstance(text, str):
         return ""
-    text = re.sub(r"http\S+", "", text)
+    text = re.sub(r"http\S+", "", text)       # убираем ссылки
+    text = re.sub(r"@[\w\d_]+", "", text)    # убираем все @юзернеймы
     text = re.sub(r"\s+", " ", text).strip()
     return text
 
 
 def expand(patterns):
-    """PowerShell не раскрывает * — делаем сами; что не нашлось, отдаём как есть."""
     for pattern in patterns:
         found = sorted(glob.glob(pattern))
         yield from found or [pattern]
@@ -58,8 +43,23 @@ def load_json(path):
         raise SystemExit(f"{path} — не JSON ({e})")
 
 
+def read_ready_blocks(path, mult=1):
+    """Безопасное чтение уже размеченных пар по маркеру </s> без разрыва строк."""
+    text = Path(path).read_text(encoding="utf-8")
+    blocks = []
+    for raw in text.split("</s>"):
+        b = raw.strip()
+        if b.startswith("Чат:") and "\nКшчк:" in b:
+            # Дополнительно чистим от случайных @юзернеймов внутри готовых пар
+            lines = b.split("\n", 1)
+            q = clean_text(lines[0].replace("Чат:", "", 1))
+            a = clean_text(lines[1].replace("Кшчк:", "", 1))
+            if q and a:
+                blocks.append(f"Чат: {q}\nКшчк: {a}</s>")
+    return blocks * mult
+
+
 def tg_pairs(path):
-    """Экспорт Телеграма: склейка подряд идущих сообщений одного автора, пары соседей."""
     grouped = []
     for msg in load_json(path).get("messages", []):
         if msg.get("type") != "message":
@@ -79,20 +79,81 @@ def tg_pairs(path):
     return pairs
 
 
-def vod_pairs(path):
-    """Чат VOD от TwitchDownloaderCLI: пары соседних сообщений разных людей."""
+def parse_vod_comments(path):
+    """Возвращает список (offset_seconds, user, clean_body)."""
     msgs = []
     for c in load_json(path).get("comments", []):
         user = (c.get("commenter") or {}).get("name", "")
-        if user.lower() in BOTS:  # служебные боты — мусор для стиля
+        if user.lower() in BOTS:
             continue
         body = clean_text(c.get("message", {}).get("body", ""))
-        if body and not body.startswith("!"):  # !команды выкидываем
-            msgs.append((user, body))
+        if body and not body.startswith("!"):
+            sec = float(c.get("content_offset_seconds", 0))
+            msgs.append((sec, user, body))
+    return msgs
+
+
+def vod_pairs(msgs):
     pairs = []
-    for (u1, q), (u2, ans) in zip(msgs, msgs[1:]):
+    for (_, u1, q), (_, u2, ans) in zip(msgs, msgs[1:]):
         if u1 != u2 and 2 <= len(q) <= 150 and 2 <= len(ans) <= 120:
             pairs.append((q, ans))
+    return pairs
+
+
+def parse_vtt_to_sec(ts_str):
+    parts = ts_str.replace(",", ".").split(":")
+    if len(parts) == 3:
+        return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+    return int(parts[0]) * 60 + float(parts[1])
+
+
+def parse_vtt(path):
+    """Читает .vtt субтитры и возвращает (start_sec, clean_text)."""
+    lines = Path(path).read_text(encoding="utf-8", errors="ignore").splitlines()
+    entries = []
+    cur_sec = None
+    buf = []
+    for line in lines:
+        line = line.strip()
+        if "-->" in line:
+            if cur_sec is not None and buf:
+                txt = clean_text(re.sub(r"<[^>]+>", "", " ".join(buf)))
+                if len(txt) >= 5:
+                    entries.append((cur_sec, txt))
+            cur_sec = parse_vtt_to_sec(line.split("-->")[0].strip())
+            buf = []
+        elif not line or line.startswith(("WEBVTT", "Kind:", "Language:")) or line.isdigit():
+            continue
+        else:
+            if cur_sec is not None:
+                buf.append(line)
+    if cur_sec is not None and buf:
+        txt = clean_text(re.sub(r"<[^>]+>", "", " ".join(buf)))
+        if len(txt) >= 5:
+            entries.append((cur_sec, txt))
+    return entries
+
+
+def align_subs_with_chat(subs, vod_msgs):
+    """Связывает фразу стримера из субтитров с реакцией чата в ближайшие 3–15 секунд."""
+    pairs = []
+    chat_idx = 0
+    n_chat = len(vod_msgs)
+    for sub_sec, speech in subs:
+        if len(speech) > 180:
+            continue
+        while chat_idx < n_chat and vod_msgs[chat_idx][0] < sub_sec + 3.0:
+            chat_idx += 1
+        # Берём 1-2 ближайших осмысленных ответа зрителей в окне 3..15 сек после фразы
+        picked = 0
+        j = chat_idx
+        while j < n_chat and vod_msgs[j][0] <= sub_sec + 15.0 and picked < 2:
+            ans = vod_msgs[j][2]
+            if 3 <= len(ans) <= 120:
+                pairs.append((speech, ans))
+                picked += 1
+            j += 1
     return pairs
 
 
@@ -101,67 +162,79 @@ def bugurt_texts(path):
     for msg in load_json(path).get("messages", []):
         if msg.get("type") != "message":
             continue
-        text = clean_text(msg.get("text", ""))
-        if "@" in text and 40 <= len(text) <= 450:  # классический бугурт
-            out.append(text)
+        raw = msg.get("text", "")
+        if isinstance(raw, list):
+            raw = "".join(x if isinstance(x, str) else x.get("text", "") for x in raw)
+        if "@" in str(raw):
+            text = clean_text(raw)
+            if 40 <= len(text) <= 450:
+                out.append(text)
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(description="Сборка датасета дообучения Кшчк")
-    ap.add_argument("--tg", nargs="*", default=[], help="экспорты Телеграма (json), можно со звёздочкой")
-    ap.add_argument("--vod", nargs="*", default=[], help="чаты VOD Твича (json), можно со звёздочкой")
+    ap.add_argument("--tg", nargs="*", default=[], help="экспорты Телеграма (json)")
+    ap.add_argument("--vod", nargs="*", default=[], help="чаты VOD Твича (json)")
+    ap.add_argument("--subs", nargs="*", default=[], help="субтитры VOD (.vtt) в том же порядке, что и --vod")
     ap.add_argument("--bugurt", nargs="*", default=[], help="канал с бугурт-тредами (json)")
-    ap.add_argument("--mix", help="старый train.txt — подмешать против забывания")
-    ap.add_argument("--mix-frac", type=float, default=0.35, help="доля старых строк в итоге (0.35)")
-    ap.add_argument("--human", default="Чат", help="метка человека (как при первом обучении)")
-    ap.add_argument("--bot", default="Кшчк", help="метка кошки")
-    ap.add_argument("--out", default="dataset/train_new.txt")
+    ap.add_argument("--ready", nargs="*", default=[], help="уже готовые файлы формата Чат/Кшчк (например dataset/train.txt)")
+    ap.add_argument("--cat", help="кошачий лор (например dataset/cat_lore.txt)")
+    ap.add_argument("--cat-mult", type=int, default=5, help="во сколько раз продублировать кошачий лор (по умолчанию 5)")
+    ap.add_argument("--human", default="Чат")
+    ap.add_argument("--bot", default="Кшчк")
+    ap.add_argument("--out", default="dataset/train_full.txt")
     args = ap.parse_args()
 
     pairs = []
     for f in expand(args.tg):
         n = len(pairs)
         pairs += tg_pairs(f)
-        print(f"ТГ      {f}: +{len(pairs) - n} пар")
-    for f in expand(args.vod):
+        print(f"ТГ         {f}: +{len(pairs) - n} пар")
+
+    vod_files = list(expand(args.vod))
+    sub_files = list(expand(args.subs))
+
+    for idx, f in enumerate(vod_files):
+        msgs = parse_vod_comments(f)
         n = len(pairs)
-        pairs += vod_pairs(f)
-        print(f"VOD     {f}: +{len(pairs) - n} пар")
+        pairs += vod_pairs(msgs)
+        print(f"VOD чат    {f}: +{len(pairs) - n} пар")
+        if idx < len(sub_files) and Path(sub_files[idx]).is_file():
+            subs = parse_vtt(sub_files[idx])
+            ns = len(pairs)
+            pairs += align_subs_with_chat(subs, msgs)
+            print(f"VOD сабы   {sub_files[idx]}: +{len(pairs) - ns} пар (речь стримера -> реакция чата)")
+
     bugs = []
     for f in expand(args.bugurt):
         n = len(bugs)
         bugs += bugurt_texts(f)
-        print(f"бугурты {f}: +{len(bugs) - n}")
+        print(f"Бугурты    {f}: +{len(bugs) - n}")
 
-    cap = max(500, int(len(pairs) * 0.25))  # бугуртов ≤ 25% — не перебить стиль чата
+    cap = max(500, int(len(pairs) * 0.25))
     if len(bugs) > cap:
         bugs = random.sample(bugs, cap)
-        print(f"бугурты урезаны до {cap} (25% от пар)")
+        print(f"Бугурты урезаны до {cap} (<=25%)")
 
-    lines = [f"{args.human}: {q}\n{args.bot}: {a}</s>" for q, a in pairs]
-    lines += [f"{args.human}: расскажи историю\n{args.bot}: {b}</s>" for b in bugs]
+    total = [f"{args.human}: {q}\n{args.bot}: {a}</s>" for q, a in pairs]
+    total += [f"{args.human}: расскажи историю\n{args.bot}: {b}</s>" for b in bugs]
 
-    mixed = []
-    if args.mix:
-        mix_file = Path(args.mix)
-        if not mix_file.is_file():
-            raise SystemExit(f"Нет файла {args.mix}")
-        # старый файл: записи вида «Чат: ...\nКшчк: ...</s>» — читаем ЦЕЛИКАМИ
-        records = [r.strip() + "</s>" for r in mix_file.read_text(encoding="utf-8").split("</s>") if r.strip()]
-        if args.mix_frac >= 1:
-            raise SystemExit("--mix-frac — доля старых строк в ИТОГЕ (0..1), например 0.35")
-        take = int(len(lines) * args.mix_frac / max(1e-9, 1 - args.mix_frac))
-        mixed = random.sample(records, min(take, len(records)))
-        print(f"подмешано старых записей: {len(mixed)} из {len(records)}")
+    for f in expand(args.ready):
+        blocks = read_ready_blocks(f, mult=1)
+        total += blocks
+        print(f"Готовые    {f}: +{len(blocks)} пар")
 
-    total = mixed + lines
+    if args.cat:
+        cat_blocks = read_ready_blocks(args.cat, mult=args.cat_mult)
+        total += cat_blocks
+        print(f"Кошачий    {args.cat} (x{args.cat_mult}): +{len(cat_blocks)} пар")
+
     random.shuffle(total)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(total), encoding="utf-8")
-    print(f"\nИтого в {out}: {len(total)} строк "
-          f"(диалоги {len(lines)}, из них бугуртов {len(bugs)}, старых {len(mixed)})")
+    print(f"\nИтого в {out}: {len(total)} полноценных пар!")
 
 
 if __name__ == "__main__":
