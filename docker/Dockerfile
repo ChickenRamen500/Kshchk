@@ -18,13 +18,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN git clone --depth 1 https://github.com/ggml-org/llama.cpp /src
 RUN cmake -S /src -B /src/build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
+		-DBUILD_SHARED_LIBS=OFF \
         -DGGML_NATIVE=OFF \
+        -DGGML_AVX2=OFF \
         -DLLAMA_CURL=OFF \
         -DLLAMA_BUILD_TESTS=OFF \
         -DLLAMA_BUILD_EXAMPLES=OFF \
-        -DLLAMA_BUILD_TOOLS=OFF \
+        -DLLAMA_BUILD_TOOLS=ON \
         -DLLAMA_BUILD_SERVER=ON && \
     cmake --build /src/build --target llama-server -j 2
+
 
 ########## 3. Рантайм ##########
 FROM debian:bookworm-slim
