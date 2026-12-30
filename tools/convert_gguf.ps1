@@ -1,4 +1,9 @@
-# Конвертация дообученной Кшчк в GGUF — запускать на ПК (Windows, PowerShell).
+# Конвертация обученной Кшчк в GGUF — запускать на ПК (Windows, PowerShell).
+#
+# Новая структура:
+#   model/         — оригинальная руГПТ3 (для обучения) + kshchk.gguf (для бота) + уши ASR
+#   kshchk-full/   — результат tools/train.py (новая модель, конвертируем её)
+#   kshchk-medium/ — старая дообучённая (можно откатиться)
 #
 # Подготовка один раз:
 #   1) git clone https://github.com/ggml-org/llama.cpp   (рядом с папкой проекта)
@@ -9,9 +14,9 @@
 #
 # Запуск (в папке проекта, с активированным venv):
 #   .\tools\convert_gguf.ps1
-#   .\tools\convert_gguf.ps1 -Model .\model\kshchk-medium-cat -Quant q4_k_m
+#   .\tools\convert_gguf.ps1 -Model .\kshchk-medium -Quant q4_k_m
 param(
-    [string]$Model = ".\model\kshchk-medium-cat",
+    [string]$Model = ".\kshchk-full",
     [string]$Llama = ".\llama.cpp",
     [string]$Out = ".\model\kshchk.gguf",
     [string]$Quant = "q8_0"
@@ -19,5 +24,5 @@ param(
 
 python .\tools\convert_gguf.py --llama $Llama --model $Model --out $Out --quant $Quant
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "Готово: $Out — клади его в папку model/ проекта на сервере."
+    Write-Host "Готово: $Out — модель для кошки. Перезапусти бота (docker restart kshchk / python bot/kshchk.py)."
 }
