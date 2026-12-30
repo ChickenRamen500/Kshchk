@@ -14,7 +14,6 @@ model/*.safetensors
 data/
 
 # датасеты и результаты дообучения (кладутся руками, тяжёлые)
-dataset/
 model/kshchk-*/
 
 # сборочные артефакты
@@ -23,3 +22,5 @@ __pycache__/
 *.pyc
 .venv/
 *.log
+/kshchk-medium
+replies.json
