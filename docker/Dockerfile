@@ -21,6 +21,9 @@ RUN cmake -S /src -B /src/build -G Ninja \
 		-DBUILD_SHARED_LIBS=OFF \
         -DGGML_NATIVE=OFF \
         -DGGML_AVX2=OFF \
+		-DGGML_FMA=OFF \
+		-DGGML_F16C=OFF \
+		-DGGML_BMI2=OFF \
         -DLLAMA_CURL=OFF \
         -DLLAMA_BUILD_TESTS=OFF \
         -DLLAMA_BUILD_EXAMPLES=OFF \
