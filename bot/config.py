@@ -16,7 +16,9 @@ DEFAULTS = {
     "TG_CHATS": "",            # ID чатов через запятую; пусто = все чаты, где сидит кошка
     "TG_USERS_FILE": "data/tg_users.txt",  # @юзеры, которых можно тегать (кошка дописывает сама)
     # — мозг (llama.cpp) —
-    "MODEL": "model/kshchk.gguf",
+    "MODEL": "model/kshchk.gguf",  # GGUF-файл; для квены — model/kshchk-qwen.gguf
+    "MODEL_KIND": "auto",   # auto (по имени файла: есть "qwen" → qwen) | gpt | qwen
+    "PROMPT_STYLE": "chat", # chat: «Чат: ...\nКшчк:» | chatml: <|im_start|>user/assistant (для Qwen-инструктивок)
     "LLAMA_HOST": "127.0.0.1",
     "LLAMA_PORT": "8080",
     "LLAMA_THREADS": "2",      # потоков под генерацию (на 4 ядрах — 2)
@@ -60,7 +62,7 @@ def parse(path):
             key = key.strip()
             if not sep or key not in DEFAULTS or key in values:
                 raise SystemExit(
-                    f"Ошибка config.txt: строка «{line[:60]}». Разрешённые ключи: {', '.join(DEFAULTS)}."
+                    f"Ошибка config.txt: строка «{line[:60]}". Разрешённые ключи: {', '.join(DEFAULTS)}."
                 )
             values[key] = value.strip()
     out = dict(DEFAULTS)
