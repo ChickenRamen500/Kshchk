@@ -2,8 +2,14 @@
 .git/
 config.txt
 model/
-listener/target/
+dataset/
+data/
+kshchk-*/
+kshchk-full/
+kshchk-medium/
 llama.cpp/
+tinyasr/
+listener/target/
 __pycache__/
 *.pyc
 .venv/
