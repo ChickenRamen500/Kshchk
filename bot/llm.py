@@ -64,19 +64,39 @@ class Llama:
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
 
-    # — генерация —
+    # — две модели: ruGPT3 (GPT-2) и Qwen2.5. У них разные стоп-токены
+    # и (опционально) разные шаблоны промпта. Вид определяет MODEL_KIND:
+    # auto — по имени файла (в пути есть "qwen" → qwen).
+
+    def kind(self):
+        kind = self.cfg["MODEL_KIND"].strip().lower()
+        if kind in ("gpt", "qwen"):
+            return kind
+        return "qwen" if "qwen" in self.cfg["MODEL"].lower() else "gpt"
+
+    def prompt(self, question):
+        """Шаблон промпта — как при дообучении модели."""
+        if self.kind() == "qwen" and self.cfg["PROMPT_STYLE"] == "chatml":
+            return (f"<|im_start|>user\n{question}<|im_end|>\n"
+                    f"<|im_start|>assistant\n")
+        return f"{self.cfg['HUMAN_TAG']}: {question}\n{self.cfg['BOT_TAG']}:"
+
+    def stops(self):
+        """Стоп-последовательности: у ruGPT3 это </s>, у Qwen — <|im_end|>."""
+        if self.kind() == "qwen":
+            return ["<|im_end|>", "\n", "<|im_start|>"]
+        return ["</s>", "\n"]
 
     def generate(self, question, temperature=None):
-        """Один вопрос — один ответ. Формат как при дообучении: Чат: ...\nКшчк: ..."""
-        prompt = f"{self.cfg['HUMAN_TAG']}: {question}\n{self.cfg['BOT_TAG']}:"
+        """Один вопрос — один ответ (формат промпта зависит от модели)."""
         body = {
-            "prompt": prompt,
+            "prompt": self.prompt(question),
             "n_predict": self.cfg["MAX_TOKENS"],
             "temperature": temperature if temperature is not None else self.cfg["TEMPERATURE"],
             "top_k": self.cfg["TOP_K"],
             "top_p": self.cfg["TOP_P"],
             "repeat_penalty": self.cfg["REPEAT_PENALTY"],
-            "stop": ["</s>", "\n"],
+            "stop": self.stops(),
         }
         req = urllib.request.Request(
             self.url + "/completion",
