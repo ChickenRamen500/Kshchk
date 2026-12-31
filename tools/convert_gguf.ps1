@@ -1,20 +1,20 @@
-# Конвертация обученной Кшчк в GGUF — запускать на ПК (Windows, PowerShell).
+# РљРѕРЅРІРµСЂС‚Р°С†РёСЏ РѕР±СѓС‡РµРЅРЅРѕР№ РјРѕРґРµР»Рё РљС€С‡Рє РІ GGUF. Р—Р°РїСѓСЃРєР°С‚СЊ РЅР° РџРљ (Windows, PowerShell).
 #
-# Новая структура:
-#   model/         — оригинальная руГПТ3 (для обучения) + kshchk.gguf (для бота) + уши ASR
-#   kshchk-full/   — результат tools/train.py (новая модель, конвертируем её)
-#   kshchk-medium/ — старая дообучённая (можно откатиться)
+#   .\tools\convert_gguf.ps1                 # kshchk-full (Р“РџРў)  в†’ model\kshchk.gguf (q8_0)
+#   .\tools\convert_gguf.ps1 -Model .\kshchk-qwen -Out .\model\kshchk-qwen.gguf -Quant q4_k_m
 #
-# Подготовка один раз:
-#   1) git clone https://github.com/ggml-org/llama.cpp   (рядом с папкой проекта)
+# РЎС‚СЂСѓРєС‚СѓСЂР°:
+#   model\kshchk.gguf       вЂ” РјРѕР·Рі Р“РџРў (ruGPT3 РёР· kshchk-full)
+#   model\kshchk-qwen.gguf  вЂ” РјРѕР·Рі РљРІРµРЅ (Qwen2.5-1.5B РёР· kshchk-qwen, РїРѕСЃР»Рµ train_qwen.py)
+#
+# РџРѕРґРіРѕС‚РѕРІРєР° РѕРґРёРЅ СЂР°Р·:
+#   1) git clone https://github.com/ggml-org/llama.cpp   (СЂСЏРґРѕРј СЃ РїР°РїРєРѕР№ РїСЂРѕРµРєС‚Р°)
+#      Р’РђР–РќРћ: РІРµС‚РєР° main llama.cpp РЅРµСЃС‚Р°Р±РёР»СЊРЅР° вЂ” РµСЃР»Рё РєРѕРЅРІРµСЂС‚РµСЂ РїР°РґР°РµС‚, РІРѕР·СЊРјРё
+#      СЂРµР»РёР·РЅС‹Р№ С‚РµРі: git clone --depth 1 --branch v1.3.0 ...
 #   2) python -m venv .venv
 #      .\.venv\Scripts\activate
 #   3) pip install -r llama.cpp\requirements\requirements-convert_hf_to_gguf.txt
 #      pip install torch --index-url https://download.pytorch.org/whl/cpu
-#
-# Запуск (в папке проекта, с активированным venv):
-#   .\tools\convert_gguf.ps1
-#   .\tools\convert_gguf.ps1 -Model .\kshchk-medium -Quant q4_k_m
 param(
     [string]$Model = ".\kshchk-full",
     [string]$Llama = ".\llama.cpp",
@@ -24,5 +24,5 @@ param(
 
 python .\tools\convert_gguf.py --llama $Llama --model $Model --out $Out --quant $Quant
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "Готово: $Out — модель для кошки. Перезапусти бота (docker restart kshchk / python bot/kshchk.py)."
+    Write-Host "Р“РѕС‚РѕРІРѕ: $Out вЂ” РїРѕР»РѕР¶Рё РІ model/ Рё РїРµСЂРµР·Р°РїСѓСЃС‚Рё РєРѕС€РєСѓ (РєРЅРѕРїРєР° РІ РІРµР±Рµ РёР»Рё docker restart)."
 }
