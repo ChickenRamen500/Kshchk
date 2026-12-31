@@ -1,17 +1,17 @@
 # Кшчк — кошка в Твиче и Телеграме
 
-Глупая текстовая кошка: читает чат Твича, **отвечает в группах и ЛС Телеграма**, слушает стрим через Telegram TinyASR и пукает в чат своей глупостью. Мозг — твоя дообученная ruGPT3 Medium (355M) в GGUF через llama.cpp. Всё локально, без платных API.
+Глупая текстовая кошка: читает чат Твича, **отвечает в группах и ЛС Телеграма**, слушает стрим через Telegram TinyASR и пукает в чат своей глупостью. Мозг — дообученная модель в GGUF через llama.cpp: **ГПТ** (ruGPT3 Medium) или **Квен** (Qwen2.5-1.5B, поумнее). Всё локально, без платных API.
 
 Продолжение идей [cryzzone/Kashka](https://github.com/cryzzone/Kashka) (анти-кринж фильтры оттуда) — но с ушами, Телеграмом и под слабое железо.
 
 ```
 Телеграм (группы + ЛС) ──Bot API──▶┐
-                                   ├──▶ Кшчк (python) ──► llama-server (твоя модель в GGUF)
+                                   ├──▶ Кшчк (python) ──► llama-server (ГПТ или Квен в GGUF)
 чат Твича ──IRC─────────────────────┤         ▲                │
 стрим ─ streamlink + ffmpeg ────────┴─ tinyasr-cli (уши)         └─ фильтры, заготовки, банворды
 ```
 
-Память в контейнере: ~800 МБ из 2–3 ГБ лимита. Процессор без AVX2 (Athlon X4 840 и старше) — учтено: llama.cpp собран с `GGML_NATIVE=OFF`.
+Память: ГПТ ~800 МБ, Квен ~1.6–1.9 ГБ из 3 ГБ лимита контейнера. Процессор без AVX2 (Athlon X4 840 и старше) — учтено: llama.cpp собран с `GGML_NATIVE=OFF` и пином на релиз.
 
 ## Дерево проекта
 
@@ -26,7 +26,7 @@ Kshchk/
 │   ├── config.py             чтение config.txt / KSHCHK_* переменных
 │   ├── tg.py                 Телеграм: Bot API + фильтр @упоминаний чужих
 │   ├── irc.py                Твич IRC (чат)
-│   ├── llm.py                клиент llama-server (мозг)
+│   ├── llm.py                клиент llama-server (две модели: gpt/qwen)
 │   ├── asr.py                прослушка стрима (уши)
 │   ├── filters.py            анти-кринж фильтры (порт Kashka)
 │   ├── triggers.py           заготовки из replies.json
@@ -34,17 +34,23 @@ Kshchk/
 ├── listener/               уши на Rust: tinyasr-cli (Telegram TinyASR)
 ├── tools/
 │   ├── preflight.py          ПРОВЕРКА ФАЙЛОВ ПЕРЕД ЗАПУСКОМ ← начни с неё
-│   ├── build_full.py         ПОЛНЫЙ датасет одной командой (train+cat_lore+vod+сабы)
-│   ├── convert_gguf.ps1/.py  модель → GGUF (kshchk-full → model/kshchk.gguf)
-│   ├── prepare_data.py       сборка базы из экспортов ТГ/VOD (train.txt)
-│   ├── train.py              обучение: model/ (оригинал руГПТ3) + train_full.txt
+│   ├── build_full.py         ПОЛНЫЙ датасет одной командой (--format gpt|qwen)
+│   ├── download_vods.py      чаты VOD + сабы стримера одной командой (whisper на GPU)
+│   ├── convert_gguf.ps1/.py  модель → GGUF (ГПТ и Квен)
+│   ├── train.py              обучение ГПТ: model/ (руГПТ3) + train_full.txt
+│   ├── train_qwen.py         обучение Квен: QLoRA Qwen2.5-1.5B + train_full_qwen.txt
 │   └── test_chat.py          поболтать с моделью в терминале
-├── docs/FINETUNE.md        гайд: полный датасет и обучение
-├── docker/                 Dockerfile, docker-compose.yml, entrypoint.sh
-├── dataset/                train_full.txt (итог сборки) + исходники
-├── model/                  оригинальная руГПТ3 + kshchk.gguf + уши ASR — см. model/README.md
+├── docs/FINETUNE.md        гайд: два мозга — ГПТ и Квен
+├── docker/
+│   ├── Dockerfile            образ кошки (llama.cpp пином на релиз v1.3.0)
+│   ├── docker-compose.yml    3 сервиса: веб-переключатель + ГПТ + Квен
+│   ├── entrypoint.sh         старт кошки внутри контейнера
+│   └── stager/               веб-переключатель (:9999, кнопки ГПТ/Квен)
+├── dataset/                train_full*.txt (итог сборки) + исходники
+├── model/                  руГПТ3 + kshchk.gguf + kshchk-qwen.gguf + уши ASR
 ├── kshchk-medium/         старая дообучённая (откат) — на ПК, не в Гите
-├── kshchk-full/           новая модель (создаст train.py) — на ПК, не в Гите
+├── kshchk-full/           ГПТ-модель (создаст train.py) — на ПК, не в Гите
+├── kshchk-qwen/           Квен-модель (создаст train_qwen.py) — на ПК, не в Гите
 └── data/tg_users.txt       @юзеры Телеграма, которых можно тегать (заведёт кошка)
 ```
 
@@ -52,8 +58,9 @@ Kshchk/
 
 Детали в [model/README.md](model/README.md):
 
-1. **Мозг**: на ПК сконвертируй свою модель в GGUF — `.\tools\convert_gguf.ps1 -Model .\kshchk-full` → в `model/` появится `kshchk.gguf` (~380 МБ).
-2. **Уши** (нужны только для прослушки стрима Твича; для Телеграма не нужны): `git clone --depth 1 https://github.com/dkaraush/tinyasr.git` и скопируй `models/en-ru-uk.tzf.gz` + `models/silero_vad.onnx.gz` в `model/`.
+1. **Мозг ГПТ**: на ПК сконвертируй свою модель — `.\tools\convert_gguf.ps1 -Model .\kshchk-full` → `model/kshchk.gguf` (~370 МБ).
+2. **Мозг Квен**: `tools\train_qwen.py` → `kshchk-qwen/` → `.\tools\convert_gguf.ps1 -Model .\kshchk-qwen -Out .\model\kshchk-qwen.gguf -Quant q4_k_m` (~1.1 ГБ).
+3. **Уши** (только для прослушки стрима Твича): `git clone --depth 1 https://github.com/dkaraush/tinyasr.git` и скопируй `models/en-ru-uk.tzf.gz` + `models/silero_vad.onnx.gz` в `model/`.
 
 ## Шаг 1. Телеграм
 
@@ -71,7 +78,7 @@ TG_TOKEN=123456789:AA...
 
 ```bash
 python tools/preflight.py     # что на месте / чего не хватает
-python bot/kshchk.py           # или docker compose up --build -d
+python bot/kshchk.py           # без докера; в докере — веб-кнопки (ниже)
 ```
 
 **Кошка отвечает**, когда: в ЛС написали; в группе позвали (`кшчк/кошка/кашка/блоховоз`, прямой `@ник_бота`, ответ на её сообщение); ну и иногда случайно (REPLY_CHANCE, требует выключенный privacy). `Кшчк /reset` (или `/reset` в ЛС) — забывает недавние ответы.
@@ -80,15 +87,30 @@ python bot/kshchk.py           # или docker compose up --build -d
 
 ## Шаг 2. Твич (когда вернёшься к нему)
 
-1. Токен: [twitchapps.com/tmi](https://twitchapps.com/tmi/) под аккаунтом бота → `oauth:...`. 2. В `config.txt` — `TWITCH_CHANNEL`, `TWITCH_OAUTH`, `BOT_NICK`. 3. Уши: `STREAM_URL=https://twitch.tv/канал` (нужны файлы из шага 0.2).
+1. Токен: [twitchapps.com/tmi](https://twitchapps.com/tmi/) под аккаунтом бота → `oauth:...`. 2. В `config.txt` — `TWITCH_CHANNEL`, `TWITCH_OAUTH`, `BOT_NICK`. 3. Уши: `STREAM_URL=https://twitch.tv/канал` (нужны файлы из шага 0.3).
 
 ## Запуск
 
-- **В Docker (ПК или сервер)**: `cd docker && docker compose up --build -d`, логи — `docker logs -f kshchk`. Первая сборка долгая (Rust + llama.cpp компилируются), дальше мгновенно. Работают все заполненные платформы.
+- **В Docker (ПК или сервер)**: `cd docker && docker compose up -d --no-start`, затем стартуй `kshchk-web` (Portainer → Start, или `docker start kshchk-web`) и открой `http://192.168.0.103:9999` — кнопки ГПТ/Квен (подробности ниже). Первая сборка долгая (Rust + llama.cpp компилируются), дальше мгновенно.
 - **Без Docker (на ПК)**: нужен llama-server (`LLAMA_BIN` в config.txt или собранный `llama.cpp/build/bin/llama-server`) → `python bot/kshchk.py`.
 - **Проверить всё перед запуском**: `python tools/preflight.py` — напишет, что на месте, чего не хватает и куда положить.
 
-Память: контейнер ≤ 3 ГБ. `config.txt`, `model/`, `replies.json`, `banwords.txt`, `data/` монтируются из папки проекта — правка файла + `docker restart kshchk`. Переменные `KSHCHK_ИМЯ_КЛЮЧА` переопределяют config.txt.
+Память: у каждого контейнера-кошки лимит 3 ГБ. `config.txt`, `model/`, `replies.json`, `banwords.txt`, `data/` монтируются из папки проекта — правка файла + `docker restart kshchk-gpt` (или `-qwen`). Переменные `KSHCHK_ИМЯ_КЛЮЧА` переопределяют config.txt.
+
+## Две модели и веб-переключатель (:9999)
+
+У кошки два мозга: **ГПТ** (ruGPT3 Medium — проверенная, ~370 МБ) и **Квен** (Qwen2.5-1.5B — поумнее, ~1.1 ГБ). Одновременно работает только один.
+
+Веб-переключатель — `docker/stager/`: страница с двумя кнопками.
+
+- **Старт**: запусти контейнер `kshchk-web` (Portainer → Containers → Start, или `docker start kshchk-web`) → открой `http://192.168.0.103:9999`.
+- При старте веб **гасит обеих кошек** — двух Кшчк на одном токене не бывает.
+- Кнопка «ГПТ»/«Квен» → `docker start kshchk-gpt`/`kshchk-qwen`, веб гаснет сам.
+- Снова запустил веб вручную — работающая кошка остановится, снова выбор.
+
+Развёртывание стека: `cd docker && docker compose up -d --no-start` и затем стартуй `kshchk-web` (Portainer запускает всё при deploy — не страшно: веб мгновенно погасит кошек, оставшись единственным живым контейнером).
+
+Какой файл модели у какого контейнера — прописано в docker-compose.yml (`KSHCHK_MODEL` + `KSHCHK_MODEL_KIND`); вручную менять config.txt не нужно.
 
 ## Поведение кошки
 
@@ -97,9 +119,15 @@ python bot/kshchk.py           # или docker compose up --build -d
 - **Кулдаун** `REPLY_COOLDOWN` — свой на каждый чат (и каждый канал Твича).
 - **Услышала стримера**: раз в `SPEECH_EVERY` секунд реагирует на последнюю фразу со стрима (Твич, при включённых ушах).
 
-## Полный датасет и обучение
+## Датасет и обучение
 
-Гайд — [docs/FINETUNE.md](docs/FINETUNE.md). Коротко: `python tools\build_full.py` собирает ПОЛНЫЙ датасет (train.txt + cat_lore.txt + чаты vod*.json + субтитры *.vtt; кошачий лор размазывается до ~12%) → `python tools\train.py` учит с нуля от оригинальной руГПТ3 (`model/`) → `tools\convert_gguf.ps1` → перезапуск кошки. Новые стримы: закинь vod5.json и сабы в dataset/ и повтори сборку.
+Гайд — [docs/FINETUNE.md](docs/FINETUNE.md). Коротко:
+`python tools\download_vods.py` качает чаты+сабы новых стримов одной командой →
+`python tools\build_full.py --format gpt|qwen` собирает ПОЛНЫЙ датасет
+(готовые пары + vodN.json+сабы по таймкодам + ТГ-чаты + бугурты ≤12% +
+геншин-лор ≤22% + кошачий лор ~10%, все гарантии пар проверяются) →
+`python tools\train.py` (ГПТ) или `tools\train_qwen.py` (Квен, QLoRA) →
+`tools\convert_gguf.ps1` → кнопка на вебе.
 
 ## Настройки (config.txt)
 
@@ -116,6 +144,8 @@ python bot/kshchk.py           # или docker compose up --build -d
 | HUMAN_TAG / BOT_TAG | метки промпта (как при дообучении) | Чат / Кшчк |
 | BOT_NAMES | как звать в чате | кшчк,кошка,кашка,блоховоз |
 | MODEL / LLAMA_THREADS | файл GGUF и потоки генерации | model/kshchk.gguf / 2 |
+| MODEL_KIND | вид модели: auto (по имени файла), gpt, qwen | auto |
+| PROMPT_STYLE | chat: «Чат: …\nКшчк:» / chatml: ChatML | chat |
 | ASR_MODEL / ASR_VAD / ASR_LANG | файлы ушей и язык | en-ru-uk / ru |
 | MAX_TOKENS / TOP_K / TOP_P / REPEAT_PENALTY | параметры генерации | 40 / 40 / 0.9 / 1.2 |
 
@@ -125,18 +155,18 @@ python bot/kshchk.py           # или docker compose up --build -d
 
 - **Перед запуском**: `python tools/preflight.py` — проверит config.txt, модель, уши, заготовки и подскажет, чего не хватает и куда класть.
 - **Бот молчит в ТГ-группе** — privacy-режим: `/setprivacy` у @BotFather → Disable (или сделай бота админом). В ЛС работает всегда.
-- **«Токен уже занят»** — запущена вторая копия кошки с тем же токеном.
+- **«Токен уже занят»** — запущена вторая копия кошки с тем же токеном (веб-переключатель не даст двум кошкам работать одновременно).
 - **ТГ не стартует** — в логе «Токен Телеграма не принят» → перепроверь TG_TOKEN.
 - **Бот молчит в Твиче** — токен, «Кшчк в чате» в логах, REPLY_COOLDOWN.
 - **Уши молчат** — стрим офлайн (переподключается каждую минуту) или реклама.
-- **Illegal instruction** — быть не должно (сборка без AVX2); если проявилось — собери образ на самом сервере.
+- **Illegal instruction** — быть не должно (сборка без AVX2/FMA); если проявилось — собери образ на самом сервере.
 - **«Нет файла модели»** — шаг 0 (GGUF) не сделан. `--check` и preflight подскажут.
 
 ## Авторы и лицензии
 
 - Идея и анти-кринж фильтры — [cryzzone/Kashka](https://github.com/cryzzone/Kashka).
 - Уши — [Telegram TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), библиотека [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (Apache-2.0).
-- Мозг — [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) и ruGPT3 от [ai-forever](https://huggingface.co/ai-forever).
+- Мозг — [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT), ruGPT3 от [ai-forever](https://huggingface.co/ai-forever), Qwen2.5 от [Qwen](https://huggingface.co/Qwen).
 - Твоя дообученная модель — твоя; датасеты, на которых она училась, не опубликованы.
 
 Кошка может ругаться и выдумывать факты — как и оригинальная Кашка.
