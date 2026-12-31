@@ -1,18 +1,18 @@
-# РљРѕРЅРІРµСЂС‚Р°С†РёСЏ РѕР±СѓС‡РµРЅРЅРѕР№ РљС€С‡Рє РІ GGUF вЂ” Р·Р°РїСѓСЃРєР°С‚СЊ РЅР° РџРљ (Windows, PowerShell).
+# Конвертация обученной Кшчк в GGUF — запускать на ПК (Windows, PowerShell).
 #
-# РќРѕРІР°СЏ СЃС‚СЂСѓРєС‚СѓСЂР°:
-#   model/         вЂ” РѕСЂРёРіРёРЅР°Р»СЊРЅР°СЏ СЂСѓР“РџРў3 (РґР»СЏ РѕР±СѓС‡РµРЅРёСЏ) + kshchk.gguf (РґР»СЏ Р±РѕС‚Р°) + СѓС€Рё ASR
-#   kshchk-full/   вЂ” СЂРµР·СѓР»СЊС‚Р°С‚ tools/train.py (РЅРѕРІР°СЏ РјРѕРґРµР»СЊ, РєРѕРЅРІРµСЂС‚РёСЂСѓРµРј РµС‘)
-#   kshchk-medium/ вЂ” СЃС‚Р°СЂР°СЏ РґРѕРѕР±СѓС‡С‘РЅРЅР°СЏ (РјРѕР¶РЅРѕ РѕС‚РєР°С‚РёС‚СЊСЃСЏ)
+# Новая структура:
+#   model/         — оригинальная руГПТ3 (для обучения) + kshchk.gguf (для бота) + уши ASR
+#   kshchk-full/   — результат tools/train.py (новая модель, конвертируем её)
+#   kshchk-medium/ — старая дообучённая (можно откатиться)
 #
-# РџРѕРґРіРѕС‚РѕРІРєР° РѕРґРёРЅ СЂР°Р·:
-#   1) git clone https://github.com/ggml-org/llama.cpp   (СЂСЏРґРѕРј СЃ РїР°РїРєРѕР№ РїСЂРѕРµРєС‚Р°)
+# Подготовка один раз:
+#   1) git clone https://github.com/ggml-org/llama.cpp   (рядом с папкой проекта)
 #   2) python -m venv .venv
 #      .\.venv\Scripts\activate
 #   3) pip install -r llama.cpp\requirements\requirements-convert_hf_to_gguf.txt
 #      pip install torch --index-url https://download.pytorch.org/whl/cpu
 #
-# Р—Р°РїСѓСЃРє (РІ РїР°РїРєРµ РїСЂРѕРµРєС‚Р°, СЃ Р°РєС‚РёРІРёСЂРѕРІР°РЅРЅС‹Рј venv):
+# Запуск (в папке проекта, с активированным venv):
 #   .\tools\convert_gguf.ps1
 #   .\tools\convert_gguf.ps1 -Model .\kshchk-medium -Quant q4_k_m
 param(
@@ -24,5 +24,5 @@ param(
 
 python .\tools\convert_gguf.py --llama $Llama --model $Model --out $Out --quant $Quant
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "Р“РѕС‚РѕРІРѕ: $Out вЂ” РјРѕРґРµР»СЊ РґР»СЏ РєРѕС€РєРё. РџРµСЂРµР·Р°РїСѓСЃС‚Рё Р±РѕС‚Р° (docker restart kshchk / python bot/kshchk.py)."
+    Write-Host "Готово: $Out — модель для кошки. Перезапусти бота (docker restart kshchk / python bot/kshchk.py)."
 }
