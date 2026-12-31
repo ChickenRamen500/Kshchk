@@ -1,12 +1,37 @@
-# Кшчк в контейнере. Память: 3 ГБ хватает с запасом
-# (llama-server ~500 МБ + TinyASR ~120 МБ + бот ~80 МБ + стрим ~80 МБ).
+# Кшчк: веб-переключатель + две кошки (ГПТ / Квен).
+#
+# Развёртывание (Portainer → Stacks → deploy, или руками):
+#   cd docker && docker compose up -d --no-start && docker start kshchk-web
+# При деплое стека стартует всё — стейджер тут же гасит кошек, остаётся только
+# веб на http://<IP>:9999. Дальше:
+#   кнопка «ГПТ»  → docker start kshchk-gpt   (model/kshchk.gguf)
+#   кнопка «Квен» → docker start kshchk-qwen  (model/kshchk-qwen.gguf)
+#   сам веб после выбора гаснет. Снова запусти его в Portainer — он сначала
+#   остановит работающую кошку и снова покажет выбор.
 services:
-  kshchk:
+  kshchk-web:
+    build:
+      context: ..
+      dockerfile: docker/stager/Dockerfile
+    image: kshchk-web:latest
+    container_name: kshchk-web
+    restart: "no"
+    ports:
+      - "9999:9999"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - STAGER_PORT=9999
+      - STAGER_CONTAINER=kshchk-web
+      - KSHCHK_GPT_CONTAINER=kshchk-gpt
+      - KSHCHK_QWEN_CONTAINER=kshchk-qwen
+
+  kshchk-gpt:
     build:
       context: ..
       dockerfile: docker/Dockerfile
     image: kshchk:latest
-    container_name: kshchk
+    container_name: kshchk-gpt
     restart: unless-stopped
     mem_limit: 3g
     volumes:
@@ -14,12 +39,33 @@ services:
       - ../model:/app/model:ro
       - ../replies.json:/app/replies.json:ro
       - ../banwords.txt:/app/banwords.txt:ro
-      - ../data:/app/data        # @юзеры Телеграма: кошка дописывает сюда
-    # переменные окружения KSHCHK_ИМЯ_КЛЮЧА переопределяют config.txt
+      - ../data:/app/data
     dns:
       - 1.1.1.1
       - 8.8.8.8
     environment:
       - PYTHONUNBUFFERED=1
-    
-    #   - KSHCHK_REPLY_COOLDOWN=45
+      - KSHCHK_MODEL=model/kshchk.gguf        # ruGPT3 Medium, EOS </s>
+      - KSHCHK_MODEL_KIND=gpt
+
+  kshchk-qwen:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: kshchk:latest
+    container_name: kshchk-qwen
+    restart: unless-stopped
+    mem_limit: 3g
+    volumes:
+      - ../config.txt:/app/config.txt:ro
+      - ../model:/app/model:ro
+      - ../replies.json:/app/replies.json:ro
+      - ../banwords.txt:/app/banwords.txt:ro
+      - ../data:/app/data
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    environment:
+      - PYTHONUNBUFFERED=1
+      - KSHCHK_MODEL=model/kshchk-qwen.gguf   # Qwen2.5-1.5B, EOS <|im_end|>
+      - KSHCHK_MODEL_KIND=qwen
