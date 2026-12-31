@@ -20,18 +20,18 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Кшчк выбирает мозг</title>
 <style>
-  body {{ font-family: system-ui, sans-serif; background: #16181d; color: #eee;
+  body { font-family: system-ui, sans-serif; background: #16181d; color: #eee;
          display: flex; min-height: 100vh; align-items: center; justify-content: center;
-         flex-direction: column; gap: 18px; }}
-  h1 {{ font-size: 22px; margin: 0; }}
-  p {{ color: #9aa; margin: 0; }}
-  .row {{ display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }}
-  a.btn {{ display: block; min-width: 220px; padding: 18px 22px; border-radius: 14px;
-          text-decoration: none; text-align: center; font-size: 18px; font-weight: 600; }}
-  .gpt {{ background: #2d5b27; color: #eaffea; }}
-  .qwen {{ background: #5b2d7a; color: #f7eaff; }}
-  a.btn small {{ display: block; font-size: 12px; font-weight: 400; opacity: .8; margin-top: 6px; }}
-  .foot {{ color: #667; font-size: 12px; }}
+         flex-direction: column; gap: 18px; }
+  h1 { font-size: 22px; margin: 0; }
+  p { color: #9aa; margin: 0; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  a.btn { display: block; min-width: 220px; padding: 18px 22px; border-radius: 14px;
+          text-decoration: none; text-align: center; font-size: 18px; font-weight: 600; }
+  .gpt { background: #2d5b27; color: #eaffea; }
+  .qwen { background: #5b2d7a; color: #f7eaff; }
+  a.btn small { display: block; font-size: 12px; font-weight: 400; opacity: .8; margin-top: 6px; }
+  .foot { color: #667; font-size: 12px; }
 </style></head>
 <body>
   <h1>Кшчк спит. Каким мозгом разбудить?</h1>
@@ -89,14 +89,13 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._page(PAGE)
             return
-        if path == "/start/gpt" or path == "/start/qwen":
+        if path in ("/start/gpt", "/start/qwen"):
             container = GPT if path == "/start/gpt" else QWEN
             name = "ГПТ" if path == "/start/gpt" else "Квен"
             res = docker("start", container)
             ok = res.returncode == 0
             print(f"[стейджер] запуск {container}: {'ок' if ok else res.stderr.decode()[:200]}")
             if ok:
-                # стопаем и вторую кошку (если крутится), и себя — после отдачи страницы
                 other = QWEN if container == GPT else GPT
                 docker("stop", other, wait=False)
                 docker("stop", SELF, wait=False)
@@ -109,4 +108,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"[стейджер] слушаю :{PORT}; кошки: {GPT} / {QWEN}")
-    HTTPServer((0.0.0.0", PORT), Handler).serve_forever()
+    HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
