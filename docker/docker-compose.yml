@@ -16,5 +16,10 @@ services:
       - ../banwords.txt:/app/banwords.txt:ro
       - ../data:/app/data        # @юзеры Телеграма: кошка дописывает сюда
     # переменные окружения KSHCHK_ИМЯ_КЛЮЧА переопределяют config.txt
-    # environment:
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    environment:
+      - PYTHONUNBUFFERED=1
+    
     #   - KSHCHK_REPLY_COOLDOWN=45
