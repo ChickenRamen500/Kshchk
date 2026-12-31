@@ -15,15 +15,17 @@ FROM debian:bookworm-slim AS llama
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential git ca-certificates cmake ninja-build && \
     rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 https://github.com/ggml-org/llama.cpp /src
+# ВАЖНО: ветка main llama.cpp нестабильна (цель llama-server переименована
+# в llama-app и временно сломана) — пинуем релизный тег v1.3.0.
+RUN git clone --depth 1 --branch v1.3.0 https://github.com/ggml-org/llama.cpp /src
 RUN cmake -S /src -B /src/build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
-		-DBUILD_SHARED_LIBS=OFF \
+        -DBUILD_SHARED_LIBS=OFF \
         -DGGML_NATIVE=OFF \
         -DGGML_AVX2=OFF \
-		-DGGML_FMA=OFF \
-		-DGGML_F16C=OFF \
-		-DGGML_BMI2=OFF \
+        -DGGML_FMA=OFF \
+        -DGGML_F16C=OFF \
+        -DGGML_BMI2=OFF \
         -DLLAMA_CURL=OFF \
         -DLLAMA_BUILD_TESTS=OFF \
         -DLLAMA_BUILD_EXAMPLES=OFF \
