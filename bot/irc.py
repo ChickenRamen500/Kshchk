@@ -74,5 +74,5 @@ class IRC:
 
     def send(self, text):
         text = " ".join(text.split())[:480]
-        if text:
-            self.queue.put_nowait(text)
+        #if text:
+        #    self.queue.put_nowait(text)
