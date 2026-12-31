@@ -27,7 +27,7 @@ fn usage() -> ! {
          \x20 tinyasr-cli --asr MODEL.tzf[.gz] --vad silero_vad.onnx[.gz] [--lang ru] \
          [--beam 4] [--threads 2] запись.wav\n\
          \x20 ... -f f32le -ar 16000 -ac 1 pipe:1 | tinyasr-cli --stream ... (одно предложение на строку)\n\
-         \nWAV должен быть 16 кГц (моно/стерео, PCM16 или float32). Для другого формата сначала прогони через ffmpeg:\n\
+         \nWAV должен быть 16 кГц (моно/стерео, PCM16 или float32). Для другого формата сначала прогони через ffmpeg:\n\
          \x20 ffmpeg -i вход -ar 16000 -ac 1 -f f32le pipe:1"
     );
     std::process::exit(2);
@@ -185,6 +185,7 @@ fn main() {
         .unwrap_or_else(|e| die(&format!("язык: {e}")));
 
     let decode = Instant::now();
+    let (mut lines, mut secs) = (0usize, 0.0f32);
     if let Some(file) = &args.file {
         let (rate, pcm) = read_wav(file).unwrap_or_else(|e| die(&e));
         if rate != tinyasr::SAMPLE_RATE {
@@ -194,6 +195,9 @@ fn main() {
         }
         t.push(&pcm);
         t.finish();
+        let (l, s) = emit(&mut t);
+        lines += l;
+        secs = s.max(secs);
     } else {
         // --stream: сырые float32le 16 кГц моно с stdin, блоками по полсекунды.
         let mut stdin = std::io::stdin().lock();
@@ -217,13 +221,18 @@ fn main() {
                 .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                 .collect();
             t.push(&pcm);
+            let (l, s) = emit(&mut t);
+            lines += l;
+            secs = s.max(secs);
             if filled < block.len() {
                 break;
             }
         }
         t.finish();
+        let (l, s) = emit(&mut t);
+        lines += l;
+        secs = s.max(secs);
     }
-    let (lines, secs) = emit(&mut t);
     eprintln!(
         "распознано {} строк, {:.1}s звука, за {:.1}s ({:.1}x в реальном времени)",
         lines,
