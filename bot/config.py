@@ -62,7 +62,7 @@ def parse(path):
             key = key.strip()
             if not sep or key not in DEFAULTS or key in values:
                 raise SystemExit(
-                    f"Ошибка config.txt: строка «{line[:60]}". Разрешённые ключи: {', '.join(DEFAULTS)}."
+                    f"Ошибка config.txt: строка «{line[:60]}». Разрешённые ключи: {', '.join(DEFAULTS)}."
                 )
             values[key] = value.strip()
     out = dict(DEFAULTS)
