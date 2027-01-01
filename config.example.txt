@@ -17,8 +17,8 @@ BOT_TAG=Кшчк
 BOT_NAMES=кшчк,кошка,кашка,блоховоз
 
 # — поведение —
-REPLY_COOLDOWN=30
-REPLY_CHANCE=0.07
+REPLY_COOLDOWN=3
+REPLY_CHANCE=0.20
 SPEECH_EVERY=45
 
 # — генерация —
@@ -32,7 +32,7 @@ ASR_MODEL=model/en-ru-uk.tzf.gz
 ASR_VAD=model/silero_vad.onnx.gz
 ASR_LANG=ru
 ASR_THREADS=2
-MAX_TOKENS=40
+MAX_TOKENS=80
 TOP_K=40
 TOP_P=0.9
 REPEAT_PENALTY=1.2

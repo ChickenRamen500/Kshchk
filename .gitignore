@@ -19,7 +19,7 @@ model/kshchk-*/
 /kshchk-full/
 
 # датасеты и результаты дообучения (кладутся руками, тяжёлые)
-dataset/
+#dataset/
 
 # сборочные артефакты
 listener/target/
