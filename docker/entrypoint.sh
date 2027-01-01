@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# РљРѕРЅС‚РµР№РЅРµСЂ РљС€С‡Рє: РїСЂРѕРІРµСЂРєР° в†’ llama-server в†’ Р±РѕС‚.
+# Контейнер Кшчк: проверка > llama-server > бот.
 set -euo pipefail
 cd /app
 
@@ -7,13 +7,13 @@ MODELPATH="$(python3 bot/kshchk.py --print MODEL)"
 PORT="$(python3 bot/kshchk.py --print LLAMA_PORT)"
 THREADS="$(python3 bot/kshchk.py --print LLAMA_THREADS)"
 
-# РїСЂРѕРІРµСЂРёРј РєРѕРЅС„РёРі Рё С„Р°Р№Р»С‹ Р·Р°СЂР°РЅРµРµ, СЃ РїРѕРЅСЏС‚РЅРѕР№ РѕС€РёР±РєРѕР№
+# проверим конфиг и файлы заранее, с понятной ошибкой
 if ! python3 bot/kshchk.py --check; then
-  echo "[РљС€С‡Рє] РџСЂРѕРІРµСЂРєР° РЅРµ РїСЂРѕС€Р»Р° вЂ” СЃРјРѕС‚СЂРё СЃРѕРѕР±С‰РµРЅРёРµ РІС‹С€Рµ."
+  echo "[Кшчк] Проверка не прошла — смотри сообщение выше."
   exit 1
 fi
 
-echo "[РљС€С‡Рє] СЃС‚Р°СЂС‚СѓСЋ llama-server: РїРѕСЂС‚ $PORT, РїРѕС‚РѕРєРѕРІ $THREADS, РјРѕРґРµР»СЊ $MODELPATH"
+echo "[Кшчк] стартую llama-server: порт $PORT, потоков $THREADS, модель $MODELPATH"
 /app/bin/llama-server -m "$MODELPATH" --host 127.0.0.1 --port "$PORT" \
   -t "$THREADS" -c 1024 --no-webui &
 LLAMA_PID=$!
@@ -21,11 +21,11 @@ LLAMA_PID=$!
 for i in $(seq 1 300); do
   if curl -fsS "http://127.0.0.1:$PORT/health" > /dev/null 2>&1; then break; fi
   if ! kill -0 "$LLAMA_PID" 2>/dev/null; then
-    echo "[РљС€С‡Рє] llama-server СѓРїР°Р» РїСЂРё СЃС‚Р°СЂС‚Рµ вЂ” РїСЂРѕРІРµСЂСЊ РјРѕРґРµР»СЊ РІ model/."
+    echo "[Кшчк] llama-server упал при старте — проверь модель в model/."
     exit 1
   fi
   sleep 1
 done
 
-echo "[РљС€С‡Рє] РјРѕРґРµР»СЊ Р·Р°РіСЂСѓР¶РµРЅР°, РїСЂРѕСЃС‹РїР°СЋСЃСЊвЂ¦"
+echo "[Кшчк] модель загружена, просыпаюсь…"
 exec python3 bot/kshchk.py
