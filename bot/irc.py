@@ -1,4 +1,4 @@
-"""Минимальный Twitch IRC: читать чат, слать сообщения, держать соединение."""
+"""Минимальный Twitch IRC: читать чат с тегами, слать реплаи, держать соединение."""
 import asyncio
 import re
 import ssl
@@ -36,10 +36,11 @@ class IRC:
         self.reader, self.writer = await asyncio.open_connection(
             HOST, PORT, ssl=ssl.create_default_context()
         )
+        # Запрашиваем tags (для ID сообщений и реплаев) и commands (для ошибок NOTICE)
         self.writer.write(
-            f"CAP REQ :twitch.tv/membership twitch.tv/commands\r\n"
+            f"CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership\r\n"
             f"PASS {self.oauth}\r\nNICK {self.nick}\r\n".encode("utf-8")
-            )
+        )
         await self.writer.drain()
         self.writer.write(f"JOIN #{self.channel}\r\n".encode("utf-8"))
         await self.writer.drain()
@@ -58,24 +59,39 @@ class IRC:
                 self.writer.write(b"PONG :tmi.twitch.tv\r\n")
                 await self.writer.drain()
                 continue
-            if "NOTICE" in line and "Login authentication failed" in line:
-                raise SystemExit("Токен не принят. Проверь TWITCH_OAUTH (oauth:...) и BOT_NICK в config.txt.")
-            m = re.match(r":([^!\s]+)!\S+ PRIVMSG #\w+ :(.*)$", line)
+            if "NOTICE" in line:
+                if "Login authentication failed" in line:
+                    raise SystemExit("Токен не принят. Проверь TWITCH_OAUTH и BOT_NICK.")
+                print("Twitch IRC:", line)
+                continue
+
+            # Разбираем теги (@id=...;...) и само сообщение
+            msg_id = None
+            rest = line
+            if line.startswith("@"):
+                tags_part, _, rest = line[1:].partition(" ")
+                for tag in tags_part.split(";"):
+                    if tag.startswith("id="):
+                        msg_id = tag[3:]
+                        break
+
+            m = re.match(r":([^!\s]+)!\S+ PRIVMSG #\w+ :(.*)$", rest)
             if m:
                 nick, text = m.group(1), m.group(2)
                 if nick.lower() != self.nick:
-                    asyncio.create_task(self.on_message(nick, text))
+                    asyncio.create_task(self.on_message(nick, text, msg_id))
 
     async def _sender(self):
         while True:
-            text = await self.queue.get()
+            text, reply_to = await self.queue.get()
             if self.writer is None:
                 continue
-            self.writer.write(f"PRIVMSG #{self.channel} :{text}\r\n".encode("utf-8"))
+            prefix = f"@reply-parent-msg-id={reply_to} " if reply_to else ""
+            self.writer.write(f"{prefix}PRIVMSG #{self.channel} :{text}\r\n".encode("utf-8"))
             await self.writer.drain()
             await asyncio.sleep(SEND_INTERVAL)
 
-    def send(self, text):
+    def send(self, text, reply_to=None):
         text = " ".join(text.split())[:480]
-        #if text:
-        #    self.queue.put_nowait(text)
+        if text:
+            self.queue.put_nowait((text, reply_to))

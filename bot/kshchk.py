@@ -40,22 +40,25 @@ class Brain:
     def cooldown_ok(self, bucket="общий"):
         return time.monotonic() - self.last_reply.get(bucket, 0) >= self.cfg["REPLY_COOLDOWN"]
 
-    async def say(self, text, poster, source, bucket="общий"):
+    async def say(self, text, poster, source, bucket="общий", reply_to=None):
         text = " ".join(text.split())[:MAX_LEN]
         self.answers.append(text)
         self.last_reply[bucket] = time.monotonic()
         if poster:
-            poster.send(text)
+            if reply_to:
+                poster.send(text, reply_to=reply_to)
+            else:
+                poster.send(text)
         print(f"Кшчк ({source}): {text}")
 
-    async def respond(self, text, poster, source, bucket="общий"):
+    async def respond(self, text, poster, source, bucket="общий", reply_to=None):
         """Ответить: заготовкой или сгенерированным."""
         text = text.strip()
         if not text:
             return
         canned = self.triggers.match(text)
         if canned:
-            await self.say(canned, poster, source, bucket)
+            await self.say(canned, poster, source, bucket, reply_to=reply_to)
             return
         for _ in range(self.cfg["ATTEMPTS"]):
             try:
@@ -64,15 +67,22 @@ class Brain:
                 print("llama-server ошибка:", e)
                 return
             answer = answer.strip().split("\n")[0].strip()
+            # Аккуратно завершаем мысль по последнему знаку препинания, если есть
+            for sep in (".", "!", "?"):
+                if sep in answer:
+                    cut = answer.rfind(sep)
+                    if cut >= len(answer) // 3:
+                        answer = answer[:cut + 1]
+                        break
             if not answer or not filters.readable(answer):
                 continue
             if any(filters.repeated(answer, a) for a in self.answers):
                 continue
             if banwords.banworded(answer) or banwords.has_link(answer):
                 continue
-            await self.say(answer, poster, source, bucket)
+            await self.say(answer, poster, source, bucket, reply_to=reply_to)
             return
-        await self.say(filters.fallback(self.answers), poster, source, bucket)
+        await self.say(filters.fallback(self.answers), poster, source, bucket, reply_to=reply_to)
 
 
 class App:
@@ -93,31 +103,33 @@ class App:
 
     # ---------- Твич ----------
 
-    async def on_chat(self, nick, text):
+    async def on_chat(self, nick, text, msg_id=None):
         print(f"{nick}: {text}")
         if nick.lower() == self.cfg["BOT_NICK"].lower():
             return
         if self.mentioned(text) and "/reset" in text.casefold():
             self.brain.answers.clear()
-            await self.brain.say("забыла", self.irc, "твич")
+            await self.brain.say("забыла", self.irc, "твич", reply_to=msg_id)
             return
         if self.brain.cooldown_ok("твич") and (
             self.mentioned(text) or random.random() < self.cfg["REPLY_CHANCE"]
         ):
-            await self.brain.respond(text, self.irc, "твич", "твич")
+            await self.brain.respond(text, self.irc, "твич", "твич", reply_to=msg_id)
 
     async def on_sentence(self, text):
-        self.speech.append(text)
+        self.speech.append(text.strip())
         self.new_speech += 1
         print("Стример:", text)
 
     async def speech_timer(self):
-        """Раз в SPEECH_EVERY секунд реагирует на услышанное со стрима."""
+        """Раз в SPEECH_EVERY секунд реагирует на 2–3 последние фразы стримера."""
         while True:
             await asyncio.sleep(self.cfg["SPEECH_EVERY"])
             if self.new_speech and self.speech and self.brain.cooldown_ok("твич"):
+                take = min(self.new_speech, 3)  # берём до 3 последних новых реплик
+                context = ". ".join(list(self.speech)[-take:])
                 self.new_speech = 0
-                await self.brain.respond(self.speech[-1], self.irc, "услышала", "твич")
+                await self.brain.respond(context, self.irc, "услышала", "твич")
 
     # ---------- Телеграм ----------
 
