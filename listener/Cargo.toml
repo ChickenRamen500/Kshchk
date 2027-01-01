@@ -5,7 +5,7 @@ edition = "2021"
 description = "Прослушка стрима: Telegram TinyASR через CLI (файл или поток с stdin)"
 
 [dependencies]
-tinyasr = { git = "https://github.com/dkaraush/tinyasr.git" }
+tinyasr = { path = "/tinyasr" }
 flate2 = "1"
 
 [profile.release]
