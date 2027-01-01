@@ -36,7 +36,10 @@ class IRC:
         self.reader, self.writer = await asyncio.open_connection(
             HOST, PORT, ssl=ssl.create_default_context()
         )
-        self.writer.write(f"PASS {self.oauth}\r\nNICK {self.nick}\r\n".encode("utf-8"))
+        self.writer.write(
+            f"CAP REQ :twitch.tv/membership twitch.tv/commands\r\n"
+            f"PASS {self.oauth}\r\nNICK {self.nick}\r\n".encode("utf-8")
+            )
         await self.writer.drain()
         self.writer.write(f"JOIN #{self.channel}\r\n".encode("utf-8"))
         await self.writer.drain()
