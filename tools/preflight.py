@@ -89,7 +89,7 @@ def main():
         ok(f"{rel(model)} — {human(model.stat().st_size)}")
     else:
         no(f"{rel(model)} — нет",
-           "сконвертируй свою модель: .\\tools\\convert_gguf.ps1 (README, шаг 0) и положи сюда")
+           "сконвертируй Квен: .\\tools\\convert_gguf.ps1 -Model .\\kshchk-qwen -Out .\\model\\kshchk-qwen.gguf -Quant q4_k_m")
 
     # 3. платформы
     twitch = cfg["TWITCH_CHANNEL"] or cfg["TWITCH_OAUTH"] or cfg["BOT_NICK"]

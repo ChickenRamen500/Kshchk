@@ -15,9 +15,9 @@ DEFAULTS = {
     "TG_TOKEN": "",            # токен от @BotFather (вида 123456789:AA...)
     "TG_CHATS": "",            # ID чатов через запятую; пусто = все чаты, где сидит кошка
     "TG_USERS_FILE": "data/tg_users.txt",  # @юзеры, которых можно тегать (кошка дописывает сама)
-    # — мозг (llama.cpp) —
-    "MODEL": "model/kshchk.gguf",  # GGUF-файл; для квены — model/kshchk-qwen.gguf
-    "MODEL_KIND": "auto",   # auto (по имени файла: есть "qwen" → qwen) | gpt | qwen
+        # — мозг (llama.cpp) —
+    "MODEL": "model/kshchk-qwen.gguf",  # GGUF-файл Qwen2.5-1.5B
+    "MODEL_KIND": "qwen",               # auto (по имени файла: есть "qwen" → qwen) | qwen
     "PROMPT_STYLE": "chat", # chat: «Чат: ...\nКшчк:» | chatml: <|im_start|>user/assistant (для Qwen-инструктивок)
     "LLAMA_HOST": "127.0.0.1",
     "LLAMA_PORT": "8080",
@@ -106,9 +106,9 @@ def check(cfg):
     if tg and not re.fullmatch(r"\d+:[\w-]{30,}", tg):
         errors.append("TG_TOKEN не похож на токен от @BotFather (вида 123456789:AA...).")
     if cfg["TG_CHATS"] and not re.fullmatch(r"\s*-?\d+(?:\s*,\s*-?\d+)*\s*", cfg["TG_CHATS"]):
-        errors.append("TG_CHATS: числовые ID чатов через запятую (ID группы — отрицательный).")
+        errors.append("TG_CHATS: числовые ID чатов через запятую (ID группы — отрицательный).")   
     if not path(cfg, "MODEL").is_file():
-        errors.append(f"Нет файла модели {path(cfg, 'MODEL')} — клади kshchk.gguf в model/ (см. model/README.md).")
+        errors.append(f"Нет файла модели {path(cfg, 'MODEL')} — клади kshchk-qwen.gguf в model/ (см. model/README.md).")
     if cfg["STREAM_URL"]:
         for key in ("ASR_MODEL", "ASR_VAD"):
             if not path(cfg, key).is_file():
