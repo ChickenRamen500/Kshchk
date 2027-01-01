@@ -1,3 +1,7 @@
 vchunk_001.txt
 vchunk_002.txt
 vchunk_003.txt
+vchunk_004.txt
+vchunk_005.txt
+vchunk_006.txt
+vchunk_007.txt
