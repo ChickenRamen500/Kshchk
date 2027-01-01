@@ -5,8 +5,9 @@
 # Rust по умолчанию компилирует под базовый x86-64 (SSE2) — работает на любом CPU.
 FROM rust:1-slim-bookworm AS listener
 WORKDIR /src
+COPY tinyasr /tinyasr
 COPY listener/ .
-RUN cargo build --release
+RUN cargo build --release 
 
 ########## 2. Мозг (llama.cpp: llama-server) ##########
 # GGML_NATIVE=OFF: без AVX2/AVX-512 — бинарник заведётся на старом железе
