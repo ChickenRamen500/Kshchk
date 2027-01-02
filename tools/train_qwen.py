@@ -5,7 +5,7 @@
   1) python tools\\build_full.py --format qwen     → dataset/train_full_qwen.txt
   2) python tools\\train_qwen.py                   → kshchk-qwen/ (merge, полный вес)
   3) .\\tools\\convert_gguf.ps1                    → model\\kshchk-qwen.gguf (q4_k_m)
-  4) кнопка «Квен» на вебе (:9999) — model/kshchk-qwen.gguf уже прописан в compose.
+  4) cd docker && docker compose up -d — model/kshchk-qwen.gguf уже прописан в compose.
 
 QLoRA = база в 4 битах + обучаемые адаптеры (~50 МБ) — 1.5B влезает в 6 ГБ VRAM.
 Ориентир по времени: ~5–60 минут в зависимости от объёма пар.

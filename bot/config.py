@@ -35,15 +35,15 @@ DEFAULTS = {
     "BOT_TAG": "Кшчк",         # метка кошки (как при дообучении)
     "BOT_NAMES": "кшчк,кошка,кашка,блоховоз",  # как звать кошку в чате
     # — поведение —
-    "REPLY_COOLDOWN": "30",    # минимум секунд между репликами (в каждом чате отдельно)
-    "REPLY_CHANCE": "0.07",    # шанс ответить на случайное сообщение чата
-    "SPEECH_EVERY": "45",      # раз в N секунд реагировать на услышанное со стрима
+    "REPLY_COOLDOWN": "25",    # минимум секунд между репликами (в каждом чате отдельно)
+    "REPLY_CHANCE": "0.08",    # шанс ответить на случайное сообщение чата
+    "SPEECH_EVERY": "60",      # раз в N секунд реагировать на услышанное со стрима
     # — генерация —
-    "MAX_TOKENS": "40",
-    "TEMPERATURE": "0.72",
+    "MAX_TOKENS": "45",
+    "TEMPERATURE": "0.6",
     "TOP_K": "40",
     "TOP_P": "0.9",
-    "REPEAT_PENALTY": "1.2",
+    "REPEAT_PENALTY": "1.05",  # строго ≤ ~1.08: выше — у Qwen лезут иероглифы в ответах
     "ATTEMPTS": "4",           # попыток сгенерить нормальный ответ
 }
 
@@ -62,7 +62,7 @@ def parse(path):
             key = key.strip()
             if not sep or key not in DEFAULTS or key in values:
                 raise SystemExit(
-                    f"Ошибка config.txt: строка «{line[:60]}». Разрешённые ключи: {', '.join(DEFAULTS)}."
+                    f"Ошибка config.txt: строка «{line[:60]}. Разрешённые ключи: {', '.join(DEFAULTS)}."
                 )
             values[key] = value.strip()
     out = dict(DEFAULTS)
