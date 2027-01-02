@@ -17,8 +17,9 @@
 вниз, недостающее добирается дублями (максимум x3, дальше — как есть).
 
 Сырые исходники (vod*.json/.vtt, chat*.json, bugurt*.json, genshin*.json) сборкой
-БОЛЬШЕ НЕ ЧИТАЮТСЯ: они лежат в dataset/raw_backup/, а в дело идут только
-курируемые train_*.txt. Старые train_genshin*.txt (без «_kshchk») в сборку не входят.
+БОЛЬШЕ НЕ ЧИТАЮТСЯ — в дело идут только курируемые train_*.txt (vod- и genshin-исходники
+лежат в dataset/raw_backup/, chat/bugurt-исходники остаются в dataset/ — их читает агент).
+Старые train_genshin*.txt (без «_kshchk») в сборку не входят.
 
 Гарантии (проверяются в конце, при нарушении exit 1):
   - строк «Чат:» ровно столько же, сколько «Кшчк:»;
@@ -137,11 +138,11 @@ def main():
     bugs = fit_basket(load_basket(BUGURT_MASKS, "бугурты"), target)
     print(f"корзины: цель — по {target} пар (~10% итога каждая)")
 
-    # сырые исходники в dataset/ больше не читаются — напоминание владельцу
+    # сырые исходники в dataset/ сборкой не читаются (это исходники для курируемых txt)
     leftovers = sorted(p.name for p in DATA.glob("*.json"))
     if leftovers:
-        print(f"напоминание: сырые {', '.join(leftovers)} сборкой не читаются — "
-              f"перенеси в dataset/raw_backup/")
+        print(f"напоминание: {', '.join(leftovers)} сборкой не читаются — "
+              f"это исходники для курируемых train_*.txt")
 
     # 3. склейка + перемешивание
     total_pairs = core + genshin + cat + bugs
