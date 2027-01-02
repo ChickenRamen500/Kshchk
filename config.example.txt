@@ -17,23 +17,23 @@ BOT_TAG=Кшчк
 BOT_NAMES=кшчк,кошка,кашка,блоховоз
 
 # — поведение —
-REPLY_COOLDOWN=3
-REPLY_CHANCE=0.20
-SPEECH_EVERY=45
+REPLY_COOLDOWN=20
+REPLY_CHANCE=0.17
+SPEECH_EVERY=50
 
 # — генерация —
-TEMPERATURE=0.72
+TEMPERATURE=0.6
 
 # Остальное оставь как есть, если не понимаешь зачем оно:
-MODEL=model/kshchk.gguf
+MODEL=model/kshchk-qwen.gguf
 LLAMA_PORT=8080
 LLAMA_THREADS=2
 ASR_MODEL=model/en-ru-uk.tzf.gz
 ASR_VAD=model/silero_vad.onnx.gz
 ASR_LANG=ru
 ASR_THREADS=2
-MAX_TOKENS=80
+MAX_TOKENS=40
 TOP_K=40
-TOP_P=0.9
-REPEAT_PENALTY=1.2
+TOP_P=0.85
+REPEAT_PENALTY=1.05
 ATTEMPTS=4

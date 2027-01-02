@@ -1,7 +1,7 @@
 # Конвертация обученной модели Кшчк в GGUF. Запускать на ПК (Windows, PowerShell).
 #
-#   .\tools\convert_gguf.ps1                 # kshchk-full (ГПТ)  → model\kshchk.gguf (q8_0)
-#   .\tools\convert_gguf.ps1 -Model .\kshchk-qwen -Out .\model\kshchk-qwen.gguf -Quant q4_k_m
+#   .\tools\convert_gguf.ps1                                   # Qwen (по умолчанию) → model\kshchk-qwen.gguf (q4_k_m)
+#   .\tools\convert_gguf.ps1 -Model .\kshchk-full -Out .\model\kshchk.gguf -Quant q8_0   # ГПТ (ruGPT3)
 #
 # Структура:
 #   model\kshchk.gguf       — мозг ГПТ (ruGPT3 из kshchk-full)
@@ -16,13 +16,13 @@
 #   3) pip install -r llama.cpp\requirements\requirements-convert_hf_to_gguf.txt
 #      pip install torch --index-url https://download.pytorch.org/whl/cpu
 param(
-    [string]$Model = ".\kshchk-full",
+    [string]$Model = ".\kshchk-qwen",
     [string]$Llama = ".\llama.cpp",
-    [string]$Out = ".\model\kshchk.gguf",
-    [string]$Quant = "q8_0"
+    [string]$Out = ".\model\kshchk-qwen.gguf",
+    [string]$Quant = "q4_k_m"
 )
 
 python .\tools\convert_gguf.py --llama $Llama --model $Model --out $Out --quant $Quant
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "Готово: $Out — положи в model/ и перезапусти кошку (кнопка в вебе или docker restart)."
+    Write-Host "Готово: $Out — перезапусти кошку (docker restart kshchk-qwen или кнопка в вебе)."
 }

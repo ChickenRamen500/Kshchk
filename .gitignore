@@ -30,3 +30,5 @@ __pycache__/
 llama.cpp/
 tinyasr/
 banwords.txt
+/kshchk-qwen-lora
+/kshchk-qwen

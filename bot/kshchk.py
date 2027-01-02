@@ -11,6 +11,7 @@
 import argparse
 import asyncio
 import random
+import re
 import sys
 import time
 from collections import deque
@@ -30,12 +31,34 @@ MAX_LEN = 400  # максимальная длина реплики в чат
 class Brain:
     """Мозг: генерирует и чистит ответ. Платформо-независимый — Твич и Телеграм."""
 
+    # Разогрев: 2 фирменные реплики Кшчк. llm.generate оборачивает переданный
+    # текст в «Чат: {text}\nКшчк:», поэтому WARM_UP заканчивается на «Чат: » —
+    # получается цепочка «Чат: …\nКшчк: …\nЧат: <вопрос>\nКшчк:».
+    WARM_UP = (
+        "Чат: кто ты и че ты тут делаешь?\n"
+        "Кшчк: я тупая кошка после лоботомии, пускаю слюни с чата Kreocore, чуть шарю за геншин и кручусь на старом калькуляторе.\n"
+        "Чат: а кто стример?\n"
+        "Кшчк: зелёная ящерица, у меня лапки и две извилины, не душни.\n"
+        "Чат: "
+    )
+
     def __init__(self, cfg, llama):
         self.cfg = cfg
         self.llama = llama
         self.triggers = TriggerBook()
         self.answers = deque(maxlen=60)   # недавние реплики Кшчк
         self.last_reply = {}              # ведро (чат) → время последней реплики
+
+    @staticmethod
+    def _trim(answer: str) -> str:
+        """Обрезать ответ: конец последнего предложения или последнее слово."""
+        answer = answer.split("\n")[0].split("Чат:")[0].strip()
+        matches = list(re.finditer(r'[.!?](?=\s|$)', answer))
+        if matches and matches[-1].end() >= 4:
+            return answer[:matches[-1].end()].strip()
+        if len(answer) > 15:
+            return re.sub(r'[,\s]+[^\s,]*$', '', answer).strip()
+        return answer
 
     def cooldown_ok(self, bucket="общий"):
         return time.monotonic() - self.last_reply.get(bucket, 0) >= self.cfg["REPLY_COOLDOWN"]
@@ -60,20 +83,17 @@ class Brain:
         if canned:
             await self.say(canned, poster, source, bucket, reply_to=reply_to)
             return
+        # Разогрев: llm.generate обернёт «Чат: {prompt}\nКшчк:», поэтому
+        # WARM_UP (с «Чат: » на конце) + текст даёт цепочку из двух примеров
+        # + вопрос пользователя. Держит стиль и сбивает базовые ответы Qwen.
+        prompt = self.WARM_UP + text
         for _ in range(self.cfg["ATTEMPTS"]):
             try:
-                answer = await asyncio.to_thread(self.llama.generate, text)
+                answer = await asyncio.to_thread(self.llama.generate, prompt)
             except Exception as e:
                 print("llama-server ошибка:", e)
                 return
-            answer = answer.strip().split("\n")[0].strip()
-            # Аккуратно завершаем мысль по последнему знаку препинания, если есть
-            for sep in (".", "!", "?"):
-                if sep in answer:
-                    cut = answer.rfind(sep)
-                    if cut >= len(answer) // 3:
-                        answer = answer[:cut + 1]
-                        break
+            answer = self._trim(answer)
             if not answer or not filters.readable(answer):
                 continue
             if any(filters.repeated(answer, a) for a in self.answers):
